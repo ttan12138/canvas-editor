@@ -109,13 +109,20 @@ export function pasteHTML(host: CanvasEvent, htmlText: string) {
   const elementList = getElementListByHTML(htmlText, {
     innerWidth: draw.getOriginalInnerWidth()
   })
-  // 格式化elementList
-  elementList.forEach(item => {
-    item.color = undefined
-    item.size = undefined
-    item.bold = false
-    item.underline = false
-  })
+  // 格式化elementList：清除从 HTML 解析继承来的样式（含嵌套 valueList），
+  // 让粘贴内容按目标默认样式呈现，避免把来源/主题的计算色（如深色主题白字）带进来
+  const clearElementStyle = (list: IElement[]) => {
+    list.forEach(item => {
+      item.color = undefined
+      item.size = undefined
+      item.bold = false
+      item.underline = false
+      if (item.valueList?.length) {
+        clearElementStyle(item.valueList)
+      }
+    })
+  }
+  clearElementStyle(elementList)
 
   pasteElement(host, elementList)
 }

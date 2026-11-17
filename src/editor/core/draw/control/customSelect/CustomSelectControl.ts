@@ -595,6 +595,10 @@ export class CustomSelectControl implements IControlInstance {
       this.element.controlId &&
       options.isSyncAssociation !== false
     ) {
+      // 计算选中项在源控件选项列表中的位置（索引），用于选项内容不同的联动控件按位置映射
+      const selectedIndices = code
+        ? [control.valueSets?.findIndex(vs => vs.code === code) ?? -1].filter(i => i >= 0)
+        : []
       this.stateManager.setValue(
         associationId,
         code,
@@ -602,7 +606,8 @@ export class CustomSelectControl implements IControlInstance {
         this.draw,
         this.element.controlId,
         undefined,
-        control.valueSets
+        control.valueSets,
+        selectedIndices
       )
     }
   }
@@ -1383,6 +1388,10 @@ export class CustomSelectControl implements IControlInstance {
     // 补齐关联控件同步（isSyncAssociation=false 时 setSelect 内部跳过）
     const associationId = this.element.control?.associationId
     if (associationId && this.element.controlId) {
+      // 计算选中项在源控件选项列表中的位置（索引），用于选项内容不同的联动控件按位置映射
+      const selectedIndices = newCodes
+        .map(c => (this.element.control!.valueSets || []).findIndex(vs => vs.code === c))
+        .filter(i => i >= 0)
       this.stateManager.setValue(
         associationId,
         newCodes.join(this.VALUE_DELIMITER),
@@ -1390,7 +1399,8 @@ export class CustomSelectControl implements IControlInstance {
         this.draw,
         this.element.controlId,
         undefined,
-        this.element.control!.valueSets
+        this.element.control!.valueSets,
+        selectedIndices
       )
     }
     // 还原提交前的光标位置并重绘

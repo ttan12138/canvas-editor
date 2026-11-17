@@ -10,11 +10,13 @@ export interface IAssociationSyncPayload {
   sourceControlId: string
   multiSelectDelimiter?: string
   valueSets?: IValueSet[]
+  // 位置（索引）联动：联动控件选项内容可能不同，按源选中位置映射到目标自身选项
+  selectedIndices?: number[]
 }
 
 export class AssociationStateManager {
   private static instance: AssociationStateManager
-  private associationStates: Map<string, { value: string | number; controlType: ControlType; multiSelectDelimiter?: string; valueSets?: IValueSet[] }> = new Map()
+  private associationStates: Map<string, { value: string | number; controlType: ControlType; multiSelectDelimiter?: string; valueSets?: IValueSet[]; selectedIndices?: number[] }> = new Map()
   private syncingAssociationId: string | null = null
   private focusedAssociationId: string | null = null
   private editorDraws: Set<Draw> = new Set()
@@ -68,7 +70,8 @@ export class AssociationStateManager {
     sourceDraw: Draw,
     sourceControlId: string,
     multiSelectDelimiter?: string,
-    valueSets?: IValueSet[]
+    valueSets?: IValueSet[],
+    selectedIndices?: number[]
   ): void {
     if (!associationId || !sourceControlId) return
     if (this.syncingAssociationId === associationId) return
@@ -78,15 +81,19 @@ export class AssociationStateManager {
     const valueSetsChanged = valueSets && state?.valueSets
       ? JSON.stringify(valueSets) !== JSON.stringify(state.valueSets)
       : valueSets !== state?.valueSets
+    // 比较位置联动索引
+    const indicesChanged = selectedIndices && state?.selectedIndices
+      ? JSON.stringify(selectedIndices) !== JSON.stringify(state.selectedIndices)
+      : selectedIndices !== state?.selectedIndices
 
 
-    if (state?.value === value && state?.multiSelectDelimiter === multiSelectDelimiter && !valueSetsChanged) return
+    if (state?.value === value && state?.multiSelectDelimiter === multiSelectDelimiter && !valueSetsChanged && !indicesChanged) return
 
 
-    this.associationStates.set(associationId, { value, controlType, multiSelectDelimiter, valueSets })
+    this.associationStates.set(associationId, { value, controlType, multiSelectDelimiter, valueSets, selectedIndices })
     this.syncingAssociationId = associationId
     try {
-      this.syncAllEditors(associationId, value, controlType, sourceDraw, sourceControlId, multiSelectDelimiter, valueSets)
+      this.syncAllEditors(associationId, value, controlType, sourceDraw, sourceControlId, multiSelectDelimiter, valueSets, selectedIndices)
     } finally {
       this.syncingAssociationId = null
     }
@@ -99,7 +106,8 @@ export class AssociationStateManager {
     sourceDraw: Draw,
     sourceControlId: string,
     multiSelectDelimiter?: string,
-    valueSets?: IValueSet[]
+    valueSets?: IValueSet[],
+    selectedIndices?: number[]
   ): void {
     this.editorDraws.forEach(draw => {
       draw.getControl().syncAssociationValue(
@@ -108,7 +116,8 @@ export class AssociationStateManager {
         controlType,
         draw === sourceDraw ? sourceControlId : '',
         multiSelectDelimiter,
-        valueSets
+        valueSets,
+        selectedIndices
       )
     })
   }

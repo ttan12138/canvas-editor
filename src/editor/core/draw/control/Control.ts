@@ -1475,7 +1475,8 @@ export class Control {
     controlType: ControlType,
     sourceControlId: string,
     multiSelectDelimiter?: string,
-    valueSets?: IValueSet[]
+    valueSets?: IValueSet[],
+    selectedIndices?: number[]
   ): void {
     // 保存触发联动前的光标状态：联动同步过程会改写全局 range/光标，需在结束后复位，
     // 避免光标跳转到被联动的控件位置
@@ -1542,14 +1543,50 @@ export class Control {
           if (controlType === ControlType.MULTI_CUSTOM_SELECT && element.control && multiSelectDelimiter) {
             element.control.multiSelectDelimiter = multiSelectDelimiter
           }
-          // 同步 valueSets（包含输入值）
-          if (valueSets && element.control && 'valueSets' in element.control) {
-            element.control.valueSets = JSON.parse(JSON.stringify(valueSets))
-          }
-          if (strValue) {
-            selectControl.setSelect(strValue, controlContext, controlRule)
+          // 位置（索引）联动：联动控件选项内容可能不同，按源选中位置映射到目标自身选项。
+          // 目标无该位置元素时跳过联动，保持当前值；且不覆盖目标自身的 valueSets。
+          const targetValueSets = (element.control && 'valueSets' in element.control
+            ? (element.control as unknown as { valueSets?: IValueSet[] }).valueSets
+            : undefined) || []
+          if (
+            selectedIndices &&
+            selectedIndices.length &&
+            targetValueSets.length
+          ) {
+            if (controlType === ControlType.MULTI_CUSTOM_SELECT) {
+              const targetCodes = selectedIndices
+                .filter(i => Number.isInteger(i) && i >= 0 && i < targetValueSets.length)
+                .map(i => targetValueSets[i].code)
+              if (targetCodes.length) {
+                selectControl.setSelect(
+                  targetCodes.join(multiSelectDelimiter || ','),
+                  controlContext,
+                  controlRule
+                )
+              }
+              // 目标无对应位置元素 → 跳过联动，保持当前值
+            } else {
+              const idx = selectedIndices[0]
+              if (Number.isInteger(idx) && idx >= 0 && idx < targetValueSets.length) {
+                selectControl.setSelect(
+                  targetValueSets[idx].code,
+                  controlContext,
+                  controlRule
+                )
+              }
+              // 目标无对应位置元素 → 跳过联动，保持当前值
+            }
           } else {
-            selectControl.clearSelect(controlContext, controlRule)
+            // 旧逻辑：按 code 同步，并同步候选项列表（覆盖目标 valueSets）
+            // 同步 valueSets（包含输入值）
+            if (valueSets && element.control && 'valueSets' in element.control) {
+              element.control.valueSets = JSON.parse(JSON.stringify(valueSets))
+            }
+            if (strValue) {
+              selectControl.setSelect(strValue, controlContext, controlRule)
+            } else {
+              selectControl.clearSelect(controlContext, controlRule)
+            }
           }
           this.activeControl = null
         } else if (controlType === ControlType.NUMBER_FLAG) {

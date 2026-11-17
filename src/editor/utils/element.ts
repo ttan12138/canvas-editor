@@ -1805,9 +1805,14 @@ export function convertTextNodeToElement(
   const value = textNode.textContent
   const style = window.getComputedStyle(anchorNode)
   if (!value || anchorNode.nodeName === 'STYLE') return null
+  // 颜色只认“显式内联色”，不要继承计算色（window.getComputedStyle 会带回
+  // 容器主题色，例如深色主题下的白色，导致无颜色的文本被错误解析成白色）。
+  // 颜色承载节点与 anchorNode 一致；<font> 标签的颜色在其自身（parentNode）上。
+  const colorNode = parentNode.nodeName === 'FONT' ? parentNode : anchorNode
+  const inlineColor = colorNode.style.color
   const element: IElement = {
     value,
-    color: style.color,
+    color: inlineColor || undefined,
     bold: Number(style.fontWeight) > 500,
     italic: style.fontStyle.includes('italic'),
     size: Math.floor(parseFloat(style.fontSize))
@@ -2125,11 +2130,23 @@ export function getTextFromElementList(elementList: IElement[]) {
           ulListStyleText =
             ulStyleMapping[<UlStyle>(<unknown>element.listStyle)]
         }
+        // 列表末尾补 \n 前，先看紧跟的下一个顶级元素是否已以换行开头
+        // （如空行/段落，其首个元素为 ZERO 或 \n）。若是，则该元素自带的首个换行
+        // 已经承担“列表项行尾分隔”，此处不再补尾随 \n，否则会与后随元素的前导换行
+        // 叠加，导致多出一个空白行（例如列表后紧跟 “\n\n文本” 时会出现 “\n\n\n”）。
+        const nextElement = payload[e + 1]
+        const nextStartValue = nextElement?.valueList?.length
+          ? nextElement.valueList[0].value
+          : nextElement?.value
+        const nextStartsWithLineBreak =
+          !!nextStartValue &&
+          (nextStartValue.startsWith(ZERO) || nextStartValue.startsWith('\n'))
         listElementListMap.forEach((listElementList, listIndex) => {
           const isLast = listElementListMap.size - 1 === listIndex
+          const trailingBreak = isLast && !nextStartsWithLineBreak ? '\n' : ''
           text += `${text.endsWith('\n') ? '' : '\n'}${ulListStyleText || `${listIndex + 1}\uFEFF.`}${buildText(
             listElementList
-          )}${isLast ? `\n` : ``}`
+          )}${trailingBreak}`
         })
       } else if (element.type === ElementType.CHECKBOX) {
         text += element.checkbox?.value ? `☑` : `□`

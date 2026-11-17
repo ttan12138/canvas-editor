@@ -711,6 +711,13 @@ export class MultiCustomSelectControl implements IControlInstance {
       this.element.controlId &&
       options.isSyncAssociation !== false
     ) {
+      // 计算选中项在源控件选项列表中的位置（索引），用于选项内容不同的联动控件按位置映射
+      const selectedIndices = code
+        ? code
+            .split(this.getEffectiveDelimiter())
+            .map(c => (control.valueSets || []).findIndex(vs => vs.code === c))
+            .filter(i => i >= 0)
+        : []
       this.stateManager.setValue(
         associationId,
         code,
@@ -718,7 +725,8 @@ export class MultiCustomSelectControl implements IControlInstance {
         this.draw,
         this.element.controlId,
         this.getEffectiveDelimiter(),
-        control.valueSets
+        control.valueSets,
+        selectedIndices
       )
     }
   }
@@ -1891,6 +1899,10 @@ export class MultiCustomSelectControl implements IControlInstance {
     // 补齐关联控件同步（keepCursor 时 setSelect 内部跳过）
     const associationId = this.element.control?.associationId
     if (associationId && this.element.controlId) {
+      // 计算选中项在源控件选项列表中的位置（索引），用于选项内容不同的联动控件按位置映射
+      const selectedIndices = newCodes
+        .map(c => (this.element.control!.valueSets || []).findIndex(vs => vs.code === c))
+        .filter(i => i >= 0)
       this.stateManager.setValue(
         associationId,
         newCodes.join(delimiter),
@@ -1898,7 +1910,8 @@ export class MultiCustomSelectControl implements IControlInstance {
         this.draw,
         this.element.controlId,
         delimiter,
-        this.element.control!.valueSets
+        this.element.control!.valueSets,
+        selectedIndices
       )
     }
     // 还原提交前的光标位置并重绘
